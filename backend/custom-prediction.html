@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custom Risk Prediction - Smart Fleet</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .card h2 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            color: #555;
+            font-weight: 500;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+        input[type="number"], input[type="range"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+        input[type="number"]:focus, input[type="range"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        input[type="range"] {
+            padding: 0;
+            height: 8px;
+        }
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .value-display {
+            background: #667eea;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 6px;
+            font-size: 1em;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+        }
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        .result {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border: 2px solid #ddd;
+            display: none;
+        }
+        .result.show {
+            display: block;
+            border-color: #667eea;
+        }
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #ddd;
+        }
+        .result-row:last-child {
+            border-bottom: none;
+        }
+        .result-label {
+            color: #666;
+            font-weight: 500;
+        }
+        .result-value {
+            color: #333;
+            font-weight: bold;
+        }
+        .risk-score {
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            margin: 15px 0;
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+        .risk-high {
+            background: #ffebee;
+            color: #c62828;
+            border: 2px solid #f44336;
+        }
+        .risk-medium {
+            background: #fff3e0;
+            color: #e65100;
+            border: 2px solid #ff9800;
+        }
+        .risk-low {
+            background: #e8f5e9;
+            color: #2e7d32;
+            border: 2px solid #4caf50;
+        }
+        .scenarios {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        .scenario-btn {
+            background: #f5f5f5;
+            color: #333;
+            border: 2px solid #ddd;
+            padding: 12px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        .scenario-btn:hover {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            color: #667eea;
+        }
+        .loading.show {
+            display: block;
+        }
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            margin: 10px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @media (max-width: 968px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚗 Smart Fleet Risk Prediction</h1>
+        
+        <div class="content">
+            <!-- Input Form -->
+            <div class="card">
+                <h2>Custom Data Input</h2>
+                <form id="predictionForm">
+                    <div class="form-group">
+                        <label for="avgSpeed">Average Speed (km/h)</label>
+                        <input type="number" id="avgSpeed" min="0" max="200" value="65.5" step="0.5" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="maxSpeed">Maximum Speed (km/h)</label>
+                        <input type="number" id="maxSpeed" min="0" max="200" value="120" step="0.5" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="harshBrakingCount">Harsh Braking Events</label>
+                        <input type="number" id="harshBrakingCount" min="0" max="50" value="2" step="1" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="durationMinutes">Trip Duration (minutes)</label>
+                        <input type="number" id="durationMinutes" min="0" max="1000" value="45.5" step="0.5" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="slider-label">
+                            <span>Location Risk (0-1)</span>
+                            <span class="value-display" id="locationRiskDisplay">0.6</span>
+                        </label>
+                        <input type="range" id="locationRisk" min="0" max="1" value="0.6" step="0.1" required>
+                    </div>
+                    
+                    <button type="submit">🎯 Predict Risk</button>
+                </form>
+
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    Processing...
+                </div>
+
+                <div id="result" class="result">
+                    <div class="result-row">
+                        <span class="result-label">Avg Speed:</span>
+                        <span class="result-value" id="resultAvgSpeed">-</span>
+                    </div>
+                    <div class="result-row">
+                        <span class="result-label">Max Speed:</span>
+                        <span class="result-value" id="resultMaxSpeed">-</span>
+                    </div>
+                    <div class="result-row">
+                        <span class="result-label">Harsh Braking:</span>
+                        <span class="result-value" id="resultHarshBraking">-</span>
+                    </div>
+                    <div class="result-row">
+                        <span class="result-label">Duration:</span>
+                        <span class="result-value" id="resultDuration">-</span>
+                    </div>
+                    <div class="result-row">
+                        <span class="result-label">Location Risk:</span>
+                        <span class="result-value" id="resultLocationRisk">-</span>
+                    </div>
+                    <div id="riskScoreDiv" class="risk-score"></div>
+                    <div class="result-row">
+                        <span class="result-label">Timestamp:</span>
+                        <span class="result-value" id="resultTimestamp">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preset Scenarios -->
+            <div class="card">
+                <h2>Preset Scenarios</h2>
+                <p style="color: #999; margin-bottom: 15px; font-size: 0.9em;">Click to load predefined scenarios:</p>
+                
+                <div class="scenarios">
+                    <button class="scenario-btn" onclick="loadScenario('safe')">
+                        ✅ Safe Driving
+                    </button>
+                    <button class="scenario-btn" onclick="loadScenario('aggressive')">
+                        ⚠️ Aggressive
+                    </button>
+                    <button class="scenario-btn" onclick="loadScenario('high-risk')">
+                        🚨 High Risk
+                    </button>
+                    <button class="scenario-btn" onclick="loadScenario('fatigue')">
+                        😴 Fatigue
+                    </button>
+                    <button class="scenario-btn" onclick="loadScenario('urban')">
+                        🏙️ Urban
+                    </button>
+                    <button class="scenario-btn" onclick="loadScenario('highway')">
+                        🛣️ Highway
+                    </button>
+                </div>
+
+                <div style="margin-top: 20px; padding: 15px; background: #f0f4ff; border-radius: 8px; border-left: 4px solid #667eea;">
+                    <h3 style="color: #667eea; margin-bottom: 10px;">📊 About Scenarios</h3>
+                    <ul style="color: #666; font-size: 0.9em; line-height: 1.6;">
+                        <li><strong>Safe Driving:</strong> Low speeds, no harsh braking, good conditions</li>
+                        <li><strong>Aggressive:</strong> High speeds, multiple harsh brakes, elevated risk</li>
+                        <li><strong>High Risk:</strong> Extreme speeds, risky location, multiple incidents</li>
+                        <li><strong>Fatigue:</strong> Long duration with signs of drowsy driving</li>
+                        <li><strong>Urban:</strong> Variable speeds, frequent braking in city</li>
+                        <li><strong>Highway:</strong> Consistent high speeds, minimal braking</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const scenarios = {
+            safe: {
+                avgSpeed: 40,
+                maxSpeed: 60,
+                harshBrakingCount: 0,
+                durationMinutes: 30,
+                locationRisk: 0.2
+            },
+            aggressive: {
+                avgSpeed: 95,
+                maxSpeed: 150,
+                harshBrakingCount: 5,
+                durationMinutes: 60,
+                locationRisk: 0.7
+            },
+            'high-risk': {
+                avgSpeed: 110,
+                maxSpeed: 160,
+                harshBrakingCount: 8,
+                durationMinutes: 45,
+                locationRisk: 0.9
+            },
+            fatigue: {
+                avgSpeed: 70,
+                maxSpeed: 110,
+                harshBrakingCount: 12,
+                durationMinutes: 8 * 60,
+                locationRisk: 0.5
+            },
+            urban: {
+                avgSpeed: 50,
+                maxSpeed: 80,
+                harshBrakingCount: 15,
+                durationMinutes: 90,
+                locationRisk: 0.6
+            },
+            highway: {
+                avgSpeed: 100,
+                maxSpeed: 130,
+                harshBrakingCount: 1,
+                durationMinutes: 120,
+                locationRisk: 0.3
+            }
+        };
+
+        function loadScenario(name) {
+            const scenario = scenarios[name];
+            if (scenario) {
+                document.getElementById('avgSpeed').value = scenario.avgSpeed;
+                document.getElementById('maxSpeed').value = scenario.maxSpeed;
+                document.getElementById('harshBrakingCount').value = scenario.harshBrakingCount;
+                document.getElementById('durationMinutes').value = scenario.durationMinutes;
+                document.getElementById('locationRisk').value = scenario.locationRisk;
+                document.getElementById('locationRiskDisplay').textContent = scenario.locationRisk;
+                
+                // Auto-submit after loading
+                setTimeout(() => {
+                    document.getElementById('predictionForm').dispatchEvent(new Event('submit'));
+                }, 200);
+            }
+        }
+
+        document.getElementById('locationRisk').addEventListener('input', (e) => {
+            document.getElementById('locationRiskDisplay').textContent = parseFloat(e.target.value).toFixed(1);
+        });
+
+        document.getElementById('predictionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = {
+                avgSpeed: parseFloat(document.getElementById('avgSpeed').value),
+                maxSpeed: parseFloat(document.getElementById('maxSpeed').value),
+                harshBrakingCount: parseInt(document.getElementById('harshBrakingCount').value),
+                durationMinutes: parseFloat(document.getElementById('durationMinutes').value),
+                locationRisk: parseFloat(document.getElementById('locationRisk').value)
+            };
+
+            const loadingEl = document.getElementById('loading');
+            const resultEl = document.getElementById('result');
+            
+            loadingEl.classList.add('show');
+            resultEl.classList.remove('show');
+
+            try {
+                const response = await fetch('http://localhost:5000/api/predictions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                
+                const data = await response.json();
+                
+                // Display results
+                document.getElementById('resultAvgSpeed').textContent = formData.avgSpeed + ' km/h';
+                document.getElementById('resultMaxSpeed').textContent = formData.maxSpeed + ' km/h';
+                document.getElementById('resultHarshBraking').textContent = formData.harshBrakingCount;
+                document.getElementById('resultDuration').textContent = formData.durationMinutes + ' mins';
+                document.getElementById('resultLocationRisk').textContent = formatScore(formData.locationRisk);
+                document.getElementById('resultTimestamp').textContent = new Date(data.timestamp).toLocaleString();
+
+                // Display risk score with color coding
+                const riskScore = data.prediction.riskScore;
+                const riskLabel = data.prediction.riskLabel;
+                const riskScoreDivEl = document.getElementById('riskScoreDiv');
+                
+                riskScoreDivEl.textContent = `Risk Score: ${riskScore} (${riskLabel})`;
+                riskScoreDivEl.className = 'risk-score risk-' + riskLabel.toLowerCase();
+
+                loadingEl.classList.remove('show');
+                resultEl.classList.add('show');
+            } catch (error) {
+                alert('Error: ' + error.message);
+                loadingEl.classList.remove('show');
+            }
+        });
+
+        function formatScore(score) {
+            return (Math.round(score * 100) / 100).toFixed(2);
+        }
+
+        // Load safe scenario on page load
+        window.addEventListener('load', () => {
+            setTimeout(() => loadScenario('safe'), 500);
+        });
+    </script>
+</body>
+</html>
